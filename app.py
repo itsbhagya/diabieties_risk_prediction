@@ -1,249 +1,258 @@
-import os
+from flask import Flask, request, jsonify, render_template_string
 import pickle
 import numpy as np
-from flask import Flask, request, render_template_string
 
 app = Flask(__name__)
 
-# Model load karne ke liye
-MODEL_PATH = "model.pkl"  # Apne pickle file ka naam check kar lein
-model = None
+# Load the trained LogisticRegression model
+with open('LogisticRegression.pkl', 'rb') as f:
+    model = pickle.load(f)
 
-if os.path.exists(MODEL_PATH):
-    with open(MODEL_PATH, "rb") as f:
-        model = pickle.load(f)
-
-# Rocket Theme UI HTML Template with CSS & JS Confetti Balloons
+# Single HTML Template with CSS and JS included
 HTML_TEMPLATE = """
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Rocket ML Predictor 🚀</title>
-    <!-- Canvas Confetti Library for Balloons/Confetti Effect -->
+    <title>Health Risk Assessment Predictor</title>
+    <!-- Canvas Confetti Library for Balloon / Celebration Effect -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-
         body {
-            background: linear-gradient(135deg, #0b0d1b 0%, #1a1c3b 50%, #080321 100%);
-            min-height: 100vh;
+            font-family: Arial, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 40px 20px;
             display: flex;
             justify-content: center;
-            align-items: center;
-            color: #ffffff;
-            overflow-x: hidden;
-            position: relative;
         }
-
-        /* Animated Stars Background */
-        body::before {
-            content: '';
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: radial-gradient(2px 2px at 20px 30px, #eee, rgba(0,0,0,0)),
-                        radial-gradient(2px 2px at 40px 70px, #fff, rgba(0,0,0,0)),
-                        radial-gradient(1px 1px at 90px 40px, #fff, rgba(0,0,0,0));
-            background-repeat: repeat;
-            background-size: 200px 200px;
-            opacity: 0.3;
-            z-index: 1;
-        }
-
         .container {
-            position: relative;
-            z-index: 2;
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            border-radius: 20px;
-            padding: 40px;
-            width: 90%;
-            max-width: 480px;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6), 0 0 30px rgba(255, 75, 43, 0.2);
+            background-color: #ffffff;
+            padding: 30px 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            max-width: 900px;
+            width: 100%;
+        }
+        h2 {
             text-align: center;
+            color: #1a1a1a;
+            margin-bottom: 5px;
         }
-
-        .rocket-icon {
-            font-size: 55px;
-            animation: float 3s ease-in-out infinite;
-            display: inline-block;
-            margin-bottom: 10px;
-        }
-
-        @keyframes float {
-            0%, 100% { transform: translateY(0px) rotate(0deg); }
-            50% { transform: translateY(-12px) rotate(5deg); }
-        }
-
-        h1 {
-            font-size: 26px;
-            margin-bottom: 8px;
-            background: linear-gradient(45deg, #ff416c, #ff4b2b, #ffb347);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            font-weight: 700;
-        }
-
         p.subtitle {
-            font-size: 13px;
-            color: #a0a5c3;
-            margin-bottom: 25px;
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
         }
-
-        .input-group {
-            margin-bottom: 20px;
-            text-align: left;
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
         }
-
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
         label {
-            display: block;
             font-size: 13px;
-            color: #d1d5db;
+            font-weight: 600;
+            color: #333;
             margin-bottom: 6px;
-            font-weight: 500;
         }
-
-        input[type="text"], input[type="number"] {
-            width: 100%;
-            padding: 12px 16px;
-            background: rgba(0, 0, 0, 0.3);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 10px;
-            color: #fff;
+        input {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
             font-size: 14px;
-            outline: none;
-            transition: all 0.3s ease;
         }
-
-        input:focus {
-            border-color: #ff4b2b;
-            box-shadow: 0 0 10px rgba(255, 75, 43, 0.4);
+        .btn-container {
+            grid-column: span 3;
+            margin-top: 15px;
         }
-
-        .btn-submit {
+        button {
             width: 100%;
-            padding: 14px;
-            border: none;
-            border-radius: 10px;
-            background: linear-gradient(45deg, #ff416c, #ff4b2b);
+            background-color: #2563eb;
             color: white;
+            border: none;
+            padding: 14px;
             font-size: 16px;
             font-weight: bold;
+            border-radius: 6px;
             cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
-            margin-top: 10px;
-            letter-spacing: 1px;
+            transition: background 0.2s;
         }
-
-        .btn-submit:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(255, 75, 43, 0.5);
+        button:hover {
+            background-color: #1d4ed8;
         }
-
-        .btn-submit:active {
-            transform: translateY(0);
-        }
-
-        .result-box {
-            margin-top: 25px;
-            padding: 15px;
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            font-size: 18px;
-            font-weight: 600;
-            color: #00ffcc;
-            text-shadow: 0 0 8px rgba(0, 255, 204, 0.4);
-            animation: fadeIn 0.5s ease-in;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: scale(0.95); }
-            to { opacity: 1; transform: scale(1); }
+        #result {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            color: #10b981;
         }
     </style>
 </head>
 <body>
 
-    <div class="container">
-        <div class="rocket-icon">🚀</div>
-        <h1>Rocket Predictor</h1>
-        <p class="subtitle">Logistic Regression Machine Learning Model</p>
+<div class="container">
+    <h2>Health Risk Assessment Predictor</h2>
+    <p class="subtitle">Enter the personal and clinical metrics below to evaluate risk levels.</p>
 
-        <form action="/predict" method="POST">
-            <div class="input-group">
-                <label for="features">Input Features (Comma Separated Values):</label>
-                <input type="text" id="features" name="features" placeholder="e.g. 1.2, 3.4, 0.5" required value="{{ user_input if user_input else '' }}">
-            </div>
+    <form id="predictionForm" class="form-grid">
+        <div class="form-group">
+            <label>Age</label>
+            <input type="number" name="age" required>
+        </div>
+        <div class="form-group">
+            <label>Gender (0: Female, 1: Male)</label>
+            <input type="number" name="gender" min="0" max="1" required>
+        </div>
+        <div class="form-group">
+            <label>City Code</label>
+            <input type="number" name="city_code" required>
+        </div>
 
-            <button type="submit" class="btn-submit">LAUNCH PREDICTION 🎯</button>
-        </form>
+        <div class="form-group">
+            <label>BMI</label>
+            <input type="number" step="0.1" name="bmi" required>
+        </div>
+        <div class="form-group">
+            <label>Family History Diabetes (0/1)</label>
+            <input type="number" name="family_history" min="0" max="1" required>
+        </div>
+        <div class="form-group">
+            <label>Physical Activity Level</label>
+            <input type="number" name="activity_level" required>
+        </div>
 
-        {% if prediction_text %}
-            <div class="result-box">
-                {{ prediction_text }}
-            </div>
-            <script>
-                // Prediction trigger hote hi Balloons/Confetti Burst hoga
-                window.onload = function() {
-                    var count = 200;
-                    var defaults = { origin: { y: 0.7 } };
+        <div class="form-group">
+            <label>Diet Type</label>
+            <input type="number" name="diet_type" required>
+        </div>
+        <div class="form-group">
+            <label>Smoking Status (0/1)</label>
+            <input type="number" name="smoking_status" min="0" max="1" required>
+        </div>
+        <div class="form-group">
+            <label>Alcohol Consumption</label>
+            <input type="number" name="alcohol_consumption" required>
+        </div>
 
-                    function fire(particleRatio, opts) {
-                      confetti(Object.assign({}, defaults, opts, {
-                        particleCount: Math.floor(count * particleRatio)
-                      }));
-                    }
+        <div class="form-group">
+            <label>Hours Sleep / Night</label>
+            <input type="number" step="0.1" name="sleep_hours" required>
+        </div>
+        <div class="form-group">
+            <label>Stress Level</label>
+            <input type="number" name="stress_level" required>
+        </div>
+        <div class="form-group">
+            <label>Fasting Blood Sugar</label>
+            <input type="number" step="0.1" name="fasting_blood_sugar" required>
+        </div>
 
-                    fire(0.25, { spread: 26, startVelocity: 55, colors: ['#ff416c', '#ff4b2b'] });
-                    fire(0.2, { spread: 60, colors: ['#ffffff', '#00ffcc'] });
-                    fire(0.35, { spread: 100, decay: 0.91, scalar: 0.8 });
-                    fire(0.1, { spread: 120, startVelocity: 25, decay: 0.92, colors: ['#ffb347', '#ff416c'] });
-                    fire(0.1, { spread: 120, startVelocity: 45 });
-                };
-            </script>
-        {% endif %}
-    </div>
+        <div class="form-group">
+            <label>HbA1c Level</label>
+            <input type="number" step="0.1" name="hba1c_level" required>
+        </div>
+        <div class="form-group">
+            <label>BP Systolic</label>
+            <input type="number" name="bp_systolic" required>
+        </div>
+        <div class="form-group">
+            <label>BP Diastolic</label>
+            <input type="number" name="bp_diastolic" required>
+        </div>
+
+        <div class="form-group">
+            <label>Waist Circumference (Cm)</label>
+            <input type="number" step="0.1" name="waist_circumference" required>
+        </div>
+        <div class="form-group">
+            <label>Income Bracket</label>
+            <input type="number" name="income_bracket" required>
+        </div>
+
+        <div class="btn-container">
+            <button type="submit">Predict Assessment Level</button>
+        </div>
+    </form>
+
+    <div id="result"></div>
+</div>
+
+<script>
+    document.getElementById('predictionForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+
+        fetch('/predict', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('result').innerText = "Predicted Assessment Level: " + data.prediction;
+
+                // Fire Balloon / Confetti Burst
+                confetti({
+                    particleCount: 150,
+                    spread: 80,
+                    origin: { y: 0.6 }
+                });
+            } else {
+                document.getElementById('result').innerText = "Error: " + data.error;
+            }
+        })
+        .catch(err => console.error(err));
+    });
+</script>
 
 </body>
 </html>
 """
 
-@app.route("/", methods=["GET"])
+@app.route('/')
 def home():
     return render_template_string(HTML_TEMPLATE)
 
-@app.route("/predict", methods=["POST"])
+@app.route('/predict', methods=['POST'])
 def predict():
-    if model is None:
-        return render_template_string(HTML_TEMPLATE, prediction_text="Error: Model file (model.pkl) not found!")
-
     try:
-        raw_input = request.form["features"]
-        # Input features ko parse karein
-        input_data = [float(x.strip()) for x in raw_input.split(",")]
-        final_features = [np.array(input_data)]
+        data = request.form
         
-        prediction = model.predict(final_features)
-        output = prediction[0]
-
-        return render_template_string(
-            HTML_TEMPLATE, 
-            prediction_text=f"Prediction Result: {output}",
-            user_input=raw_input
-        )
+        # Extract features in exact model input sequence
+        feature_values = [
+            float(data.get('age', 0)),
+            float(data.get('gender', 0)),
+            float(data.get('city_code', 0)),
+            float(data.get('bmi', 0)),
+            float(data.get('family_history', 0)),
+            float(data.get('activity_level', 0)),
+            float(data.get('diet_type', 0)),
+            float(data.get('smoking_status', 0)),
+            float(data.get('alcohol_consumption', 0)),
+            float(data.get('sleep_hours', 0)),
+            float(data.get('stress_level', 0)),
+            float(data.get('fasting_blood_sugar', 0)),
+            float(data.get('hba1c_level', 0)),
+            float(data.get('bp_systolic', 0)),
+            float(data.get('bp_diastolic', 0)),
+            float(data.get('waist_circumference', 0)),
+            float(data.get('income_bracket', 0))
+        ]
+        
+        input_data = np.array([feature_values])
+        prediction = model.predict(input_data)[0]
+        
+        return jsonify({'success': True, 'prediction': str(prediction)})
+    
     except Exception as e:
-        return render_template_string(
-            HTML_TEMPLATE, 
-            prediction_text=f"Invalid Input! Error: {str(e)}"
-        )
+        return jsonify({'success': False, 'error': str(e)}), 400
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+if __name__ == '__main__':
+    app.run(debug=True)
